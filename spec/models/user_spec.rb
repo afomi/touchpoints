@@ -204,4 +204,35 @@ RSpec.describe User, type: :model do
       end.to raise_error(ActiveRecord::RecordInvalid)
     end
   end
+
+  describe ".from_omniauth" do
+    let(:auth) { double('auth', provider: 'login_dot_gov', uid: 'abc-123') }
+
+    context 'for a legacy account missing provider/uid' do
+      let!(:legacy_user) do
+        FactoryBot.create(:user, email: 'legacy@example.gov', organization:, provider: nil, uid: nil)
+      end
+
+      it 'links the existing account to the login.gov identity' do
+        returned = User.from_omniauth(auth, 'legacy@example.gov')
+        expect(returned.id).to eq(legacy_user.id)
+        expect(legacy_user.reload.provider).to eq('login_dot_gov')
+        expect(legacy_user.reload.uid).to eq('abc-123')
+      end
+
+      context 'when persisting the link fails' do
+        before do
+          allow_any_instance_of(User).to receive(:save!).and_raise(
+            ActiveRecord::RecordInvalid.new(User.new)
+          )
+        end
+
+        it 'raises rather than silently leaving the account unlinked' do
+          expect do
+            User.from_omniauth(auth, 'legacy@example.gov')
+          end.to raise_error(ActiveRecord::RecordInvalid)
+        end
+      end
+    end
+  end
 end

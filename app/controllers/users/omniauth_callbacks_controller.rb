@@ -39,7 +39,14 @@ module Users
     def login
       Event.log_event(Event.names[:user_authentication_attempt], 'Event::Generic', 1, "Email #{@email} attempted to authenticate on #{Date.today}")
 
-      @user = User.from_omniauth(auth_hash, @email)
+      begin
+        @user = User.from_omniauth(auth_hash, @email)
+      rescue ActiveRecord::RecordInvalid => e
+        messages = e.record.errors.full_messages
+        Event.log_event(Event.names[:user_authentication_failure], 'Event::Generic', 1, "Email #{@email} failed to authenticate on #{Date.today}. #{messages}")
+        alert = messages.present? ? messages.join(',') : 'Your account could not be signed in. Please try again or contact support.'
+        redirect_to index_path, alert: alert and return
+      end
 
       if @user.errors.blank?
         Event.log_event(Event.names[:user_authentication_successful], 'User', @user.id, "User #{@user.email} successfully authenticated on #{Date.today}", @user.id)

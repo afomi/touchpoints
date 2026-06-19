@@ -59,7 +59,7 @@ class User < ApplicationRecord
     if @existing_user && @existing_user.provider.blank?
       @existing_user.provider = auth.provider
       @existing_user.uid = auth.uid
-      @existing_user.save
+      @existing_user.save!
     end
 
     # For login.gov native accounts
