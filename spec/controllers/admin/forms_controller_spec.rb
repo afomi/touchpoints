@@ -193,6 +193,73 @@ RSpec.describe Admin::FormsController, type: :controller do
     end
   end
 
+  describe 'PATCH #update_admin_options' do
+    context 'when the update succeeds' do
+      it 'sets a success notice' do
+        patch :update_admin_options,
+              params: { id: form.to_param, form: { name: 'Renamed Form' }, format: :js },
+              session: valid_session
+        expect(flash[:notice]).to eq('Admin form options updated successfully')
+        expect(flash[:alert]).to be_nil
+      end
+    end
+
+    context 'when the update fails' do
+      before do
+        allow_any_instance_of(Form).to receive(:update).and_return(false)
+      end
+
+      it 'does not claim success' do
+        patch :update_admin_options,
+              params: { id: form.to_param, form: { name: '' }, format: :js },
+              session: valid_session
+        expect(flash[:notice]).to be_nil
+        expect(flash[:alert]).to eq('Admin form options could not be updated')
+      end
+    end
+  end
+
+  describe 'PATCH #update_form_manager_options' do
+    context 'when the update fails' do
+      before do
+        allow_any_instance_of(Form).to receive(:update).and_return(false)
+      end
+
+      it 'does not claim success' do
+        patch :update_form_manager_options,
+              params: { id: form.to_param, form: { name: '' }, format: :js },
+              session: valid_session
+        expect(flash[:notice]).to be_nil
+        expect(flash[:alert]).to eq('Form Manager forms options could not be updated')
+      end
+    end
+  end
+
+  describe 'PATCH #update_notification_emails' do
+    context 'when the update succeeds' do
+      it 'persists the emails and returns the form as JSON' do
+        patch :update_notification_emails,
+              params: { id: form.to_param, emails: 'a@example.gov,b@example.gov' },
+              session: valid_session
+        expect(response).to have_http_status(:ok)
+        expect(form.reload.notification_emails).to eq('a@example.gov,b@example.gov')
+      end
+    end
+
+    context 'when the update fails to persist' do
+      before do
+        allow_any_instance_of(Form).to receive(:update).and_return(false)
+      end
+
+      it 'does not report success' do
+        patch :update_notification_emails,
+              params: { id: form.to_param, emails: 'a@example.gov' },
+              session: valid_session
+        expect(response).to have_http_status(:unprocessable_content)
+      end
+    end
+  end
+
   describe 'POST #copy' do
     context 'when duplication succeeds' do
       it 'redirects to the new form with a success notice' do

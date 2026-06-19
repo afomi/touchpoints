@@ -125,6 +125,15 @@ $(function() {
       }
     }).done(function(data) {
       event.target.focus();
+    }).fail(function(xhr) {
+      // Revert the checkbox so the UI does not imply a save that failed.
+      event.target.checked = !event.target.checked;
+      var message = "Notification emails could not be saved. Please try again.";
+      try {
+        var errors = xhr.responseJSON && xhr.responseJSON.errors;
+        if (errors && errors.length) { message = errors.join(", "); }
+      } catch (e) {}
+      window.alert(message);
     });
   });
 

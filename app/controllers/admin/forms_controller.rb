@@ -152,22 +152,31 @@ module Admin
 
     def update_notification_emails
       ensure_form_manager(form: @form)
-      notification_emails = params[:emails]
-      @form.update_attribute(:notification_emails, notification_emails)
-      render json: @form
+      if @form.update(notification_emails: params[:emails])
+        render json: @form
+      else
+        render json: { errors: @form.errors.full_messages }, status: :unprocessable_content
+      end
     end
 
     def update_admin_options
       ensure_form_manager(form: @form)
-      @form.update(form_admin_options_params)
-      flash.now[:notice] = 'Admin form options updated successfully'
+      if @form.update(form_admin_options_params)
+        flash.now[:notice] = 'Admin form options updated successfully'
+      else
+        flash.now[:alert] = 'Admin form options could not be updated'
+      end
     end
 
     def update_form_manager_options
       ensure_form_manager(form: @form)
-      @form.update(form_admin_options_params)
+      updated = @form.update(form_admin_options_params)
       set_service_stage_options
-      flash.now[:notice] = 'Form Manager forms options updated successfully'
+      if updated
+        flash.now[:notice] = 'Form Manager forms options updated successfully'
+      else
+        flash.now[:alert] = 'Form Manager forms options could not be updated'
+      end
     end
 
     def show
