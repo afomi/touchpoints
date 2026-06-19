@@ -321,23 +321,24 @@ module Admin
 
     def copy
       respond_to do |format|
-        new_form = @form.duplicate!(new_user: current_user)
-
-        if new_form.valid?
-          @role = UserRole.create!({
-                                     user: current_user,
-                                     form: new_form,
-                                     role: UserRole::Role::FormManager,
-                                   })
-
-          Event.log_event(Event.names[:form_copied], 'Form', @form.uuid, "Form #{@form.name} copied at #{DateTime.now}", current_user.id)
-
-          format.html { redirect_to admin_form_path(new_form), notice: 'Form was successfully copied.' }
-          format.json { render :show, status: :created, location: new_form }
-        else
-          format.html { render :new, status: :unprocessable_content }
-          format.json { render json: new_form.errors, status: :unprocessable_content }
+        begin
+          new_form = @form.duplicate!(new_user: current_user)
+        rescue ActiveRecord::RecordInvalid => e
+          format.html { redirect_to admin_form_path(@form), alert: "Form could not be copied: #{e.record.errors.full_messages.to_sentence}" }
+          format.json { render json: e.record.errors, status: :unprocessable_content }
+          next
         end
+
+        @role = UserRole.create!({
+                                   user: current_user,
+                                   form: new_form,
+                                   role: UserRole::Role::FormManager,
+                                 })
+
+        Event.log_event(Event.names[:form_copied], 'Form', @form.uuid, "Form #{@form.name} copied at #{DateTime.now}", current_user.id)
+
+        format.html { redirect_to admin_form_path(new_form), notice: 'Form was successfully copied.' }
+        format.json { render :show, status: :created, location: new_form }
       end
     end
 

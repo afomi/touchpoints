@@ -210,6 +210,7 @@ class Form < ApplicationRecord
   end
 
   def duplicate!(new_user:)
+    transaction do
     new_form = dup
     new_form.aasm_state = :created
     new_form.name = "Copy of #{name}"
@@ -235,25 +236,26 @@ class Form < ApplicationRecord
     form_sections.each do |section|
       new_form_section = section.dup
       new_form_section.form = new_form
-      new_form_section.save
+      new_form_section.save!
 
       # Loop Questions to create them for new_form and new_form_sections
       section.questions.each do |question|
         new_question = question.dup
         new_question.form = new_form
         new_question.form_section = new_form_section
-        new_question.save
+        new_question.save!
 
         # Loop Questions to create them for Questions
         question.question_options.each do |option|
           new_question_option = option.dup
           new_question_option.question = new_question
-          new_question_option.save
+          new_question_option.save!
         end
       end
     end
 
     new_form
+    end
   end
 
   def check_expired

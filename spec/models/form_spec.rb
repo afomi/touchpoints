@@ -303,6 +303,35 @@ RSpec.describe Form, type: :model do
     end
   end
 
+  describe '#duplicate! when a nested record fails to save' do
+    # Force the duplicated question to be invalid so its save fails partway
+    # through the duplication. The copy must not be left half-persisted, and
+    # the failure must not be silent.
+    before do
+      # Simulate a validation failure on a duplicated question, the way a real
+      # invalid record would surface during save.
+      allow_any_instance_of(Question).to receive(:save!).and_raise(
+        ActiveRecord::RecordInvalid.new(Question.new)
+      )
+    end
+
+    it 'raises rather than silently producing a corrupt copy' do
+      expect do
+        form.duplicate!(new_user: user)
+      end.to raise_error(ActiveRecord::RecordInvalid)
+    end
+
+    it 'does not leave an orphaned partial form behind' do
+      expect do
+        begin
+          form.duplicate!(new_user: user)
+        rescue ActiveRecord::RecordInvalid
+          # expected
+        end
+      end.not_to change(Form, :count)
+    end
+  end
+
   describe 'dependent data relations' do
     let(:form_without_responses) { FactoryBot.create(:form, :open_ended_form, organization:) }
     let!(:user_role) { FactoryBot.create(:user_role, user:, form: form_without_responses, role: UserRole::Role::FormManager) }

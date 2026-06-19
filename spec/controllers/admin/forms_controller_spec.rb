@@ -193,6 +193,30 @@ RSpec.describe Admin::FormsController, type: :controller do
     end
   end
 
+  describe 'POST #copy' do
+    context 'when duplication succeeds' do
+      it 'redirects to the new form with a success notice' do
+        post :copy, params: { id: form.to_param }, session: valid_session
+        expect(response).to have_http_status(:found)
+        expect(flash[:notice]).to eq('Form was successfully copied.')
+      end
+    end
+
+    context 'when duplication fails to persist' do
+      before do
+        allow_any_instance_of(Form).to receive(:duplicate!).and_raise(
+          ActiveRecord::RecordInvalid.new(Form.new)
+        )
+      end
+
+      it 'does not leave the user on a generic 500 and surfaces an alert' do
+        post :copy, params: { id: form.to_param }, session: valid_session
+        expect(response).to redirect_to(admin_form_path(form))
+        expect(flash[:alert]).to match(/could not be copied/i)
+      end
+    end
+  end
+
   describe 'DELETE #destroy' do
     it 'destroys the requested form' do
       form = Form.create! valid_attributes
