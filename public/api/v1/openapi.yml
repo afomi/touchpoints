@@ -38,8 +38,11 @@
                       items:
                         $ref: '#/components/schemas/Form'
     '/forms/{id}.json':
-      summary: Provides the general information about the API and the list of fields that can be used to query the dataset.
-      description: This GET API returns the list of all the searchable field names that are in the oa_citations. Please see the 'fields' attribute which returns an array of field names. Each field or a combination of fields can be searched using the syntax options shown below.
+      summary: Returns one form, including its questions and submissions.
+      description: >-
+        Returns a single form identified by its Short UUID, including the form's
+        questions and a paginated set of submissions. Submissions can be filtered
+        by date and paginated with the page and size parameters.
       get:
         operationId: forms#show
         tags:
@@ -51,21 +54,127 @@
             required: true
             schema:
               type: string
+          - in: query
+            name: page
+            description: Page number of submissions (default 0)
+            required: false
+            schema:
+              type: integer
+          - in: query
+            name: size
+            description: Number of submissions per page (default 500, max 5000)
+            required: false
+            schema:
+              type: integer
+          - in: query
+            name: start_date
+            description: Earliest submission created_at to include (YYYY-MM-DD, default 1 year ago)
+            required: false
+            schema:
+              type: string
+          - in: query
+            name: end_date
+            description: Latest submission created_at to include (YYYY-MM-DD, default 1 day from now)
+            required: false
+            schema:
+              type: string
         responses:
           '200':
-            description: The dataset API for the given version is found and it is accessible to consume.
+            description: Returns one form with its questions and submissions.
             content:
               application/json:
                 schema:
                   type: array
                   items:
                     $ref: '#/components/schemas/Form'
+          '404':
+            description: No form with the given Short UUID
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/Error'
+    '/forms/{id}/responses.json':
+      summary: Returns a paginated list of a form's submissions.
+      description: >-
+        Returns non-deleted submissions for the form identified by its Short
+        UUID, paginated and optionally filtered by date.
+      get:
+        operationId: forms#responses
+        tags:
+          - forms
+        parameters:
+          - in: path
+            name: id
+            description: Short UUID of the form
+            required: true
+            schema:
+              type: string
+          - in: query
+            name: page[number]
+            description: Page number (default 1)
+            required: false
+            schema:
+              type: integer
+          - in: query
+            name: page[size]
+            description: Page size (default 500, max 5000)
+            required: false
+            schema:
+              type: integer
+          - in: query
+            name: start_date
+            description: Earliest submission created_at to include (YYYY-MM-DD)
+            required: false
+            schema:
+              type: string
+          - in: query
+            name: end_date
+            description: Latest submission created_at to include (YYYY-MM-DD)
+            required: false
+            schema:
+              type: string
+        responses:
+          '200':
+            description: Returns a paginated array of submissions
+            content:
+              application/json:
+                schema:
+                  type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Submission'
+          '400':
+            description: Invalid pagination or date parameters
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/Error'
+          '404':
+            description: No form with the given Short UUID
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/Error'
     /websites.json:
       get:
-        summary: List published websites
+        summary: List websites
+        description: >-
+          Returns published websites by default. Pass all=1 to return every
+          website regardless of publication status.
         operationId: websites
         tags:
           - websites
+        parameters:
+          - in: query
+            name: all
+            description: Set to 1 to include unpublished websites
+            required: false
+            schema:
+              type: string
+              enum:
+                - "1"
         responses:
           '200':
             description: Returns an array of websites
@@ -78,23 +187,89 @@
                       type: array
                       items:
                         $ref: '#/components/schemas/Website'
-    '/websites/{id}.json':
-      summary: returns one website record
-      description: returns one website record
+    /organizations.json:
       get:
-        operationId: websites#show
+        summary: List organizations
+        operationId: organizations
         tags:
-          - websites
+          - organizations
+        responses:
+          '200':
+            description: Returns an array of organizations
+            content:
+              application/json:
+                schema:
+                  type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Organization'
+    /service_providers.json:
+      get:
+        summary: List service providers
+        operationId: service_providers
+        tags:
+          - service_providers
+        responses:
+          '200':
+            description: Returns an array of service providers
+            content:
+              application/json:
+                schema:
+                  type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/ServiceProvider'
+    /services.json:
+      get:
+        summary: List services
+        description: >-
+          Returns all services by default. Pass hisp=1 to return only High
+          Impact Service Provider (HISP) services.
+        operationId: services
+        tags:
+          - services
+        parameters:
+          - in: query
+            name: hisp
+            description: Set to 1 to return only HISP services
+            required: false
+            schema:
+              type: string
+              enum:
+                - "1"
+        responses:
+          '200':
+            description: Returns an array of services
+            content:
+              application/json:
+                schema:
+                  type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Service'
+    '/services/{id}.json':
+      summary: returns one service record
+      description: returns one service record
+      get:
+        operationId: services#show
+        tags:
+          - services
         parameters:
           - in: path
             name: id
-            description: ID of the website
+            description: ID of the service
             required: true
             schema:
               type: string
         responses:
           '200':
-            description: Returns one form
+            description: Returns one service
             content:
               application/json:
                 schema:
@@ -102,7 +277,143 @@
                   properties:
                     data:
                       type: object
-                      $ref: '#/components/schemas/Website'
+                      $ref: '#/components/schemas/Service'
+    /personas.json:
+      get:
+        summary: List personas
+        operationId: personas
+        tags:
+          - personas
+        responses:
+          '200':
+            description: Returns an array of personas
+            content:
+              application/json:
+                schema:
+                  type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/Persona'
+    /users.json:
+      get:
+        summary: List active users
+        operationId: users
+        tags:
+          - users
+        responses:
+          '200':
+            description: Returns an array of active users
+            content:
+              application/json:
+                schema:
+                  type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/User'
+    /cx_collections.json:
+      get:
+        summary: List CX data collections
+        description: >-
+          Returns published CX collections by default. Pass all=1 to return
+          every collection regardless of state.
+        operationId: cx_collections
+        tags:
+          - cx_collections
+        parameters:
+          - in: query
+            name: all
+            description: Set to 1 to include unpublished collections
+            required: false
+            schema:
+              type: string
+              enum:
+                - "1"
+        responses:
+          '200':
+            description: Returns an array of CX collections
+            content:
+              application/json:
+                schema:
+                  type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/CxCollection'
+    /cx_collection_details.json:
+      get:
+        summary: List CX collection details
+        operationId: cx_collection_details
+        tags:
+          - cx_collection_details
+        responses:
+          '200':
+            description: Returns an array of CX collection details
+            content:
+              application/json:
+                schema:
+                  type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/CxCollectionDetail'
+    /cx_responses.json:
+      get:
+        summary: List CX responses
+        description: >-
+          Returns CX responses, paginated and optionally filtered by date.
+          Defaults to responses created on or after 2024-10-01.
+        operationId: cx_responses
+        tags:
+          - cx_responses
+        parameters:
+          - in: query
+            name: page[number]
+            description: Page number (default 1)
+            required: false
+            schema:
+              type: integer
+          - in: query
+            name: page[size]
+            description: Page size (default 500, max 5000)
+            required: false
+            schema:
+              type: integer
+          - in: query
+            name: start_date
+            description: Earliest created_at to include (YYYY-MM-DD)
+            required: false
+            schema:
+              type: string
+          - in: query
+            name: end_date
+            description: Latest created_at to include (YYYY-MM-DD)
+            required: false
+            schema:
+              type: string
+        responses:
+          '200':
+            description: Returns a paginated array of CX responses
+            content:
+              application/json:
+                schema:
+                  type: object
+                  properties:
+                    data:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/CxResponse'
+          '400':
+            description: Invalid date format
+            content:
+              application/json:
+                schema:
+                  $ref: '#/components/schemas/Error'
     /digital_products.json:
       get:
         summary: List published digital products (Mobile Apps)
@@ -756,6 +1067,87 @@
             example: "2022-01-12T17:43:09.569Z"
       Website:
         type: object
+        properties:
+          id:
+            type: "number"
+          domain:
+            type: "string"
+          organization_id:
+            type: "number"
+          organization_name:
+            type: "string"
+          parent_domain:
+            type: "string"
+          office:
+            type: "string"
+          sub_office:
+            type: "string"
+          contact_email:
+            type: "string"
+          site_owner_email:
+            type: "string"
+          production_status:
+            type: "string"
+          type_of_site:
+            type: "string"
+          digital_brand_category:
+            type: "string"
+          redirects_to:
+            type: "string"
+          status_code:
+            type: "number"
+          cms_platform:
+            type: "string"
+          required_by_law_or_policy:
+            type: "boolean"
+          has_dap:
+            type: "boolean"
+          dap_gtm_code:
+            type: "string"
+          analytics_url:
+            type: "string"
+          uses_feedback:
+            type: "boolean"
+          feedback_tool:
+            type: "string"
+          sitemap_url:
+            type: "string"
+          backlog_tool:
+            type: "string"
+          backlog_url:
+            type: "string"
+          mobile_friendly:
+            type: "boolean"
+          has_search:
+            type: "boolean"
+          uses_tracking_cookies:
+            type: "boolean"
+          has_authenticated_experience:
+            type: "boolean"
+          authentication_tool:
+            type: "string"
+          login_supported:
+            type: "boolean"
+          notes:
+            type: "string"
+          repository_url:
+            type: "string"
+          hosting_platform:
+            type: "string"
+          website_contacts:
+            type: "array"
+            items:
+              $ref: '#/components/schemas/PublicUser'
+          uswds_version:
+            type: "string"
+          https:
+            type: "boolean"
+          target_decommission_date:
+            type: "string"
+          created_at:
+            type: "string"
+          updated_at:
+            type: "string"
       Websites:
         type: array
         items:
@@ -885,6 +1277,196 @@
             type: array
             items:
               $ref: '#/components/schemas/DigitalServiceAccount'
+      User:
+        type: object
+        properties:
+          email:
+            type: "string"
+          first_name:
+            type: "string"
+          last_name:
+            type: "string"
+          position_title:
+            type: "string"
+          profile_photo:
+            type: "string"
+      Persona:
+        type: object
+        properties:
+          id:
+            type: "number"
+          name:
+            type: "string"
+          description:
+            type: "string"
+          tag_list:
+            type: "array"
+            items:
+              type: "string"
+          notes:
+            type: "string"
+          user_id:
+            type: "number"
+      ServiceProvider:
+        type: object
+        properties:
+          id:
+            type: "number"
+          organization_id:
+            type: "number"
+          organization_abbreviation:
+            type: "string"
+          organization_name:
+            type: "string"
+          name:
+            type: "string"
+          slug:
+            type: "string"
+          year_designated:
+            type: "number"
+          description:
+            type: "string"
+          notes:
+            type: "string"
+          department:
+            type: "string"
+          department_abbreviation:
+            type: "string"
+          bureau:
+            type: "string"
+          inactive:
+            type: "boolean"
+          url:
+            type: "string"
+          new:
+            type: "boolean"
+          portfolio_manager_email:
+            type: "string"
+          service_provider_managers:
+            type: "array"
+            items:
+              $ref: '#/components/schemas/User'
+          services_count:
+            type: "number"
+      CxCollection:
+        type: object
+        properties:
+          id:
+            type: "number"
+          user_id:
+            type: "number"
+          name:
+            type: "string"
+          organization_id:
+            type: "number"
+          service_provider_id:
+            type: "number"
+          service_id:
+            type: "number"
+          service_name:
+            type: "string"
+          fiscal_year:
+            type: "number"
+          quarter:
+            type: "string"
+          aasm_state:
+            type: "string"
+          rating:
+            type: "number"
+          integrity_hash:
+            type: "string"
+          created_at:
+            type: "string"
+          submitted_at:
+            type: "string"
+          updated_at:
+            type: "string"
+      CxCollectionDetail:
+        type: object
+        properties:
+          id:
+            type: "number"
+          cx_collection_id:
+            type: "number"
+          service_id:
+            type: "number"
+          service_name:
+            type: "string"
+          service_provider_id:
+            type: "number"
+          service_provider_name:
+            type: "string"
+          channel:
+            type: "string"
+          service_stage_id:
+            type: "number"
+          service_stage_name:
+            type: "string"
+          volume_of_customers:
+            type: "number"
+          volume_of_customers_provided_survey_opportunity:
+            type: "number"
+          volume_of_respondents:
+            type: "number"
+          omb_control_number:
+            type: "string"
+          survey_type:
+            type: "string"
+          survey_title:
+            type: "string"
+          trust_question_text:
+            type: "string"
+          created_at:
+            type: "string"
+          updated_at:
+            type: "string"
+      CxResponse:
+        type: object
+        properties:
+          cx_collection_detail_id:
+            type: "number"
+          cx_collection_detail_upload_id:
+            type: "number"
+          question_1:
+            type: "string"
+          positive_effectiveness:
+            type: "number"
+          positive_ease:
+            type: "number"
+          positive_efficiency:
+            type: "number"
+          positive_transparency:
+            type: "number"
+          positive_humanity:
+            type: "number"
+          positive_employee:
+            type: "number"
+          positive_other:
+            type: "number"
+          negative_effectiveness:
+            type: "number"
+          negative_ease:
+            type: "number"
+          negative_efficiency:
+            type: "number"
+          negative_transparency:
+            type: "number"
+          negative_humanity:
+            type: "number"
+          negative_employee:
+            type: "number"
+          negative_other:
+            type: "number"
+          question_4:
+            type: "string"
+          job_id:
+            type: "string"
+          created_at:
+            type: "string"
+          updated_at:
+            type: "string"
+          external_id:
+            type: "string"
       Error:
         required:
           - "error"
