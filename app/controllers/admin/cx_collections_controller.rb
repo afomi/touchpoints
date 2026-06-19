@@ -118,17 +118,18 @@ module Admin
       ensure_cx_collection_owner(cx_collection: @cx_collection)
 
       respond_to do |format|
-        new_collection = @cx_collection.duplicate!(new_user: current_user)
-
-        if new_collection.valid?
-          Event.log_event(Event.names[:cx_collection_copied], @cx_collection.class.to_s, @cx_collection.id, "Collection #{@cx_collection.name} copied at #{DateTime.now}", current_user.id)
-
-          format.html { redirect_to admin_cx_collection_path(new_collection), notice: 'CX Data Collection was successfully copied.' }
-          format.json { render :show, status: :created, location: new_collection }
-        else
-          format.html { render :new }
-          format.json { render json: new_collection.errors, status: :unprocessable_content }
+        begin
+          new_collection = @cx_collection.duplicate!(new_user: current_user)
+        rescue ActiveRecord::RecordInvalid => e
+          format.html { redirect_to admin_cx_collection_path(@cx_collection), alert: "CX Data Collection could not be copied: #{e.record.errors.full_messages.to_sentence}" }
+          format.json { render json: e.record.errors, status: :unprocessable_content }
+          next
         end
+
+        Event.log_event(Event.names[:cx_collection_copied], @cx_collection.class.to_s, @cx_collection.id, "Collection #{@cx_collection.name} copied at #{DateTime.now}", current_user.id)
+
+        format.html { redirect_to admin_cx_collection_path(new_collection), notice: 'CX Data Collection was successfully copied.' }
+        format.json { render :show, status: :created, location: new_collection }
       end
     end
 

@@ -90,5 +90,31 @@ RSpec.describe Admin::CxCollectionsController, type: :controller do
     before do
       sign_in(admin)
     end
+
+    describe 'POST #copy' do
+      let!(:collection_to_copy) { FactoryBot.create(:cx_collection, organization:, user: admin, service_provider:, service:) }
+
+      context 'when duplication succeeds' do
+        it 'redirects to the new collection with a success notice' do
+          post :copy, params: { id: collection_to_copy.id }, session: valid_session
+          expect(response).to have_http_status(:found)
+          expect(flash[:notice]).to eq('CX Data Collection was successfully copied.')
+        end
+      end
+
+      context 'when duplication fails to persist' do
+        before do
+          allow_any_instance_of(CxCollection).to receive(:duplicate!).and_raise(
+            ActiveRecord::RecordInvalid.new(CxCollection.new)
+          )
+        end
+
+        it 'redirects back with an alert rather than a generic 500' do
+          post :copy, params: { id: collection_to_copy.id }, session: valid_session
+          expect(response).to redirect_to(admin_cx_collection_path(collection_to_copy))
+          expect(flash[:alert]).to match(/could not be copied/i)
+        end
+      end
+    end
   end
 end

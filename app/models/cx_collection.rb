@@ -76,7 +76,7 @@ class CxCollection < ApplicationRecord
     new_collection.name = "Copy of #{name}"
     new_collection.rating = nil
     new_collection.aasm_state = :draft
-    new_collection.save
+    new_collection.save!
 
     # Loop CX Detail Collections to create them for new_collection
     # cx_collection_details.each do |cx_collection_detail|
